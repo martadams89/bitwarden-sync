@@ -2,10 +2,9 @@
 
 ## [1.1.4](https://github.com/martadams89/bitwarden-sync/compare/v1.1.3...v1.1.4) (2026-12-02)
 
-
 ### Bug Fixes
 
-* **deps:** bump Bitwarden CLI to 2026.11.1 and lift the Renovate hold ([#146](https://github.com/martadams89/bitwarden-sync/issues/146)) ([8214969](https://github.com/martadams89/bitwarden-sync/commit/8214969ca2b18c843e29c06e0067ef5afa5c90ee))
+- **deps:** bump Bitwarden CLI to 2026.11.1 and lift the Renovate hold ([#146](https://github.com/martadams89/bitwarden-sync/issues/146)) ([8214969](https://github.com/martadams89/bitwarden-sync/commit/8214969ca2b18c843e29c06e0067ef5afa5c90ee))
 
 ## [1.1.3](https://github.com/martadams89/bitwarden-sync/compare/v1.1.2...v1.1.3) (2026-09-20)
 
