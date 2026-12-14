@@ -328,7 +328,7 @@ this can be increased by adding the `--shm-size=<size>` flag to `docker run`, or
 ```yaml
 services:
   bitwarden-sync:
-    shm_size: '<size>'
+    shm_size: "<size>"
     # ...
 ```
 
