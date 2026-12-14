@@ -54,6 +54,8 @@ finish() {
   # Only act for the main shell — never for a command-substitution subshell that
   # happens to exit (e.g. resolve_secret runs inside $(...)).
   [ "${BASHPID:-$$}" = "${MAIN_PID:-$$}" ] || return 0
+  # Always remove the scratch dir (plaintext vault export), whatever the exit path.
+  [ -n "${SCRATCH_DIR:-}" ] && rm -rf "$SCRATCH_DIR"
   local end_epoch duration finished
   end_epoch=$(date +%s 2>/dev/null || echo "${START_EPOCH:-0}")
   duration=$(( end_epoch - ${START_EPOCH:-end_epoch} ))
@@ -401,7 +403,18 @@ mkdir -p /app/backups
 # Set the filename for our json export as variable
 SOURCE_EXPORT_OUTPUT_BASE="bw_export_"
 TIMESTAMP=$(date "+%Y%m%d%H%M%S")
-SOURCE_OUTPUT_FILE_JSON=/app/backups/$SOURCE_EXPORT_OUTPUT_BASE$TIMESTAMP.json
+
+# Plaintext vault exports (backup and restore) live only in a private scratch dir
+# (RAM-backed /dev/shm when available), never on the persistent /app/backups
+# volume. finish() (EXIT trap) removes it on every exit path.
+SCRATCH_DIR=$(mktemp -d "$( [ -d /dev/shm ] && [ -w /dev/shm ] && echo /dev/shm || echo /tmp )/bw_scratch.XXXXXX") || {
+  echo "# ERROR: Failed to create scratch directory #" >&2
+  exit 1
+}
+chmod 700 "$SCRATCH_DIR"
+# Mirror the archive layout (app/backups/<file>.json) so archives stay compatible.
+mkdir -p "$SCRATCH_DIR/app/backups"
+SOURCE_OUTPUT_FILE_JSON=$SCRATCH_DIR/app/backups/$SOURCE_EXPORT_OUTPUT_BASE$TIMESTAMP.json
 
 # Delete previous backups over 30 days old
 echo "# Deleting previous backups older than 30 days... #"
@@ -433,8 +446,7 @@ echo "# Exported $BACKUP_ITEMS items, $BACKUP_FOLDERS folders #"
 
 # Add file to encrypted tar
 SYNC_STAGE="backup_encrypt"
-file_to_compress="$SOURCE_OUTPUT_FILE_JSON"
-tar -czf - "$file_to_compress" | \
+tar -czf - -C "$SCRATCH_DIR" "app/backups/$SOURCE_EXPORT_OUTPUT_BASE$TIMESTAMP.json" | \
   openssl enc -aes-256-cbc -pbkdf2 -pass pass:"$BW_TAR_PASS" -out "/app/backups/$SOURCE_EXPORT_OUTPUT_BASE$TIMESTAMP.tar.gz.enc"
 
 # Cleanup
@@ -485,8 +497,13 @@ fi
 DEST_LATEST_BACKUP_TAR=$(find /app/backups/bw_export_*.tar.gz.enc -type f -exec ls -t1 {} + | head -1)
 echo "# Decrypting and extracting the latest backup... #"
 openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:"$BW_TAR_PASS" -in "$DEST_LATEST_BACKUP_TAR" | \
-  tar -xzf - -C /root
-DEST_LATEST_BACKUP_JSON=$(find /root/app/backups/bw_export_*.json -type f -exec ls -t1 {} + | head -1)
+  tar -xzf - -C "$SCRATCH_DIR"
+# Archive members are stored as app/backups/<file>.json (leading "/" stripped).
+DEST_LATEST_BACKUP_JSON=$(find "$SCRATCH_DIR" -name 'bw_export_*.json' -type f -exec ls -t1 {} + | head -1)
+if [ -z "$DEST_LATEST_BACKUP_JSON" ]; then
+  echo "# ERROR: No backup JSON found after extracting $DEST_LATEST_BACKUP_TAR #"
+  exit 1
+fi
 echo "# Backup: $(jq '.items | length' "$DEST_LATEST_BACKUP_JSON") items, $(jq '.folders | length' "$DEST_LATEST_BACKUP_JSON") folders #"
 
 # If BW_IMPORT_LIMIT is set, truncate to N items (one of each type) for testing
