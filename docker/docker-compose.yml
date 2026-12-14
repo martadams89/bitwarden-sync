@@ -11,6 +11,11 @@ services:
     #     BW_CLI_OLD_VERSION: 2025.12.0   # source / Vaultwarden compatibility
     #     BW_CLI_NEW_VERSION: 2025.12.0   # destination / Bitwarden cloud
     restart: always
+    # optionally increase the shared memory size. Unencrypted json backups are stored
+    # preferably in shared memory storage. Large backups can potentially fill
+    # the default 64mb
+    #
+    # shm_size: '128mb'
     environment:
       - CRON_SCHEDULE=0 0 * * *
       # Run one sync immediately on container start (handy for first-run/testing),
