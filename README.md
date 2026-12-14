@@ -39,6 +39,8 @@ replaces the contents of the **destination** vault with that backup.
   - [Persisting CLI state](#persisting-cli-state)
   - [Bitwarden CLI versions](#bitwarden-cli-versions)
   - [Source login resilience](#source-login-resilience)
+  - [Configure temp directory size limits](#configure-temp-directory-size-limits)
+  - [Manual runs & monitoring](#manual-runs--monitoring)
 - [Standalone Script](#standalone-script)
 - [Server Endpoints](#server-endpoints)
 - [Configuration Reference](#configuration-reference)
@@ -315,6 +317,19 @@ retries the import:
 ```yaml
 environment:
   - BW_CLI_NEW_FALLBACK_VERSIONS=2025.12.0 2024.9.0 # default; space/comma separated
+```
+
+### Configure temp directory size limits
+
+Shared memory, when available, is used to hold extracted backups prior to encryption or restoration to the destination vault.
+Docker sets a default `/dev/shm` size to `64MB`, but for large vaults this may be insufficient. If backups or restorations fail,
+this can be increased by adding the `--shm-size=<size>` flag to `docker run`, or to [docker-compose.yml](docker/docker-compose.yml):
+
+```yaml
+services:
+  bitwarden-sync:
+    shm_size: '<size>'
+    # ...
 ```
 
 ### Manual runs & monitoring
